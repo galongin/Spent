@@ -5,6 +5,7 @@ import { ClaudeProvider } from "./providers/claude";
 import { OllamaProvider } from "./providers/ollama";
 import { getSetting } from "../db/queries/settings";
 import { decrypt } from "../lib/encryption";
+import { DEFAULT_CLAUDE_MODEL } from "@/lib/types";
 
 export function createAIProvider(): AIProvider | null {
   const provider = getSetting("ai_provider");
@@ -22,7 +23,8 @@ export function createAIProvider(): AIProvider | null {
       authTag: Buffer.from(authTag, "hex"),
     });
 
-    return new ClaudeProvider(apiKey);
+    const model = getSetting("ai_claude_model") ?? DEFAULT_CLAUDE_MODEL;
+    return new ClaudeProvider(apiKey, model);
   }
 
   if (provider === "ollama") {

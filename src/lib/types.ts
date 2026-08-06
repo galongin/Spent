@@ -281,6 +281,7 @@ export interface SetupStatus {
 export interface AppSettings {
   monthsToSync: number;
   aiProvider: "claude" | "ollama" | "none";
+  claudeModel: string;
   ollamaUrl: string;
   ollamaModel: string;
   showBrowser: boolean;
@@ -373,6 +374,44 @@ export const RECOMMENDED_OLLAMA_MODELS: OllamaModelInfo[] = [
     description: "Alternative 3B model from Alibaba.",
   },
 ];
+
+export interface ClaudeModelInfo {
+  id: string;
+  name: string;
+  description: string;
+  // USD, rough estimate for categorizing 1,000 transactions (~50K input +
+  // ~25K output tokens at current per-MTok pricing).
+  estCostPer1000Txns: number;
+  recommended?: boolean;
+}
+
+export const CLAUDE_MODELS: ClaudeModelInfo[] = [
+  {
+    id: "claude-haiku-4-5-20251001",
+    name: "Haiku 4.5",
+    description: "Fastest and cheapest. Accurate enough for categorizing.",
+    estCostPer1000Txns: 0.2,
+    recommended: true,
+  },
+  {
+    id: "claude-sonnet-5",
+    name: "Sonnet 5",
+    description: "Smarter on ambiguous merchants. About 3x the cost.",
+    estCostPer1000Txns: 0.55,
+  },
+  {
+    id: "claude-opus-5",
+    name: "Opus 5",
+    description: "Most capable. Overkill for most categorization.",
+    estCostPer1000Txns: 0.9,
+  },
+];
+
+export const DEFAULT_CLAUDE_MODEL = CLAUDE_MODELS[0].id;
+
+export function getProviderInfo(id: string): BankProviderInfo | undefined {
+  return BANK_PROVIDERS.find((b) => b.id === id);
+}
 
 export const BANK_PROVIDERS: BankProviderInfo[] = [
   {

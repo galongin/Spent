@@ -1,7 +1,7 @@
 import "server-only";
 
 import { getDb } from "../index";
-import type { AppSettings } from "@/lib/types";
+import { CLAUDE_MODELS, DEFAULT_CLAUDE_MODEL, type AppSettings } from "@/lib/types";
 
 // Global settings live in the `settings` table and apply to every workspace.
 // Currently: ai_provider, ai_ollama_url, ai_ollama_model, plus the encrypted
@@ -63,6 +63,10 @@ export const setSetting = setGlobalSetting;
 
 const AUTO_SYNC_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+export function validClaudeModel(id: string | null): string {
+  return CLAUDE_MODELS.some((m) => m.id === id) ? (id as string) : DEFAULT_CLAUDE_MODEL;
+}
+
 export function getAppSettings(workspaceId: number): AppSettings {
   const targetRaw = getWorkspaceSetting(workspaceId, "monthly_target");
   const target = targetRaw != null ? Number(targetRaw) : NaN;
@@ -71,6 +75,7 @@ export function getAppSettings(workspaceId: number): AppSettings {
   return {
     monthsToSync: Number(getWorkspaceSetting(workspaceId, "months_to_sync") ?? "3"),
     aiProvider: (getGlobalSetting("ai_provider") ?? "none") as AppSettings["aiProvider"],
+    claudeModel: validClaudeModel(getGlobalSetting("ai_claude_model")),
     ollamaUrl: getGlobalSetting("ai_ollama_url") ?? "http://localhost:11434",
     ollamaModel: getGlobalSetting("ai_ollama_model") ?? "llama3.2:3b",
     showBrowser: getWorkspaceSetting(workspaceId, "scraper_show_browser") === "true",
@@ -94,6 +99,9 @@ export function updateAppSettings(
     }
     if (settings.aiProvider !== undefined) {
       setGlobalSetting("ai_provider", settings.aiProvider);
+    }
+    if (settings.claudeModel !== undefined) {
+      setGlobalSetting("ai_claude_model", validClaudeModel(settings.claudeModel));
     }
     if (settings.ollamaUrl !== undefined) {
       setGlobalSetting("ai_ollama_url", settings.ollamaUrl);

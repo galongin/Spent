@@ -315,7 +315,7 @@ function ClaudeConfig({
     <div className="space-y-2 rounded-xl border border-border bg-card/60 p-4">
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor="claude-api-key" className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
-          API key
+          API key or OAuth token
         </Label>
         <a
           href="https://console.anthropic.com"
@@ -332,7 +332,7 @@ function ClaudeConfig({
           type={showKey ? "text" : "password"}
           value={apiKey}
           onChange={(e) => setApiKey(e.target.value)}
-          placeholder="sk-ant-api03-..."
+          placeholder="sk-ant-api03-... / sk-ant-oat01-..."
           className="font-mono pe-14"
         />
         <button
@@ -344,7 +344,9 @@ function ClaudeConfig({
         </button>
       </div>
       <p className="text-[11px] text-muted-foreground">
-        Encrypted with AES-256-GCM and stored locally.
+        Encrypted with AES-256-GCM and stored locally. OAuth tokens
+        (sk-ant-oat...) are not renewed by Spent; paste a fresh one when yours
+        expires.
       </p>
     </div>
   );

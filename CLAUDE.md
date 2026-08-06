@@ -96,7 +96,8 @@ To reset state: delete `data/spent.db*` and `data/.encryption-key`.
 - Some banks (Yahav) only support 6 months of history.
 - Most banks except OneZero do NOT support 2FA - users must disable it on the bank side.
 - The `identifier` field is not reliably unique across banks. Our dedup uses a composite hash + count, so we don't rely on it.
-- `claude-haiku-4-5-20251001` is the default Claude model (cost-effective for categorization). To upgrade, change in `src/server/ai/providers/claude.ts`.
+- `claude-haiku-4-5-20251001` is the default Claude model (cost-effective for categorization). The user can pick another model in Settings > AI; the list lives in `CLAUDE_MODELS` in `src/lib/types.ts` (stored as the `ai_claude_model` global setting).
+- The Claude credential can be an API key (`sk-ant-api...`) or an OAuth token (`sk-ant-oat...`); `ClaudeProvider` auto-detects by prefix and sends OAuth tokens as `Authorization: Bearer` with the `anthropic-beta: oauth-2025-04-20` header.
 
 ## Out of scope (for now)
 

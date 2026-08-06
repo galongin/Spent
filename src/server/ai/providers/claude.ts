@@ -9,6 +9,7 @@ import type {
   TransactionForCategorization,
 } from "../types";
 import { buildCategorizationPrompt, SYSTEM_PROMPT } from "../prompts";
+import { DEFAULT_CLAUDE_MODEL } from "@/lib/types";
 
 function parseConfidence(raw: unknown): number | undefined {
   const n = typeof raw === "number" ? raw : Number(raw);
@@ -20,9 +21,20 @@ function parseConfidence(raw: unknown): number | undefined {
 
 export class ClaudeProvider implements AIProvider {
   private client: Anthropic;
+  private isOAuth: boolean;
+  private model: string;
 
-  constructor(apiKey: string) {
-    this.client = new Anthropic({ apiKey });
+  constructor(credential: string, model: string = DEFAULT_CLAUDE_MODEL) {
+    this.model = model;
+    // OAuth tokens (sk-ant-oat...) must go on Authorization: Bearer with the
+    // oauth beta header; the SDK's apiKey option sends x-api-key instead.
+    this.isOAuth = credential.startsWith("sk-ant-oat");
+    this.client = this.isOAuth
+      ? new Anthropic({
+          authToken: credential,
+          defaultHeaders: { "anthropic-beta": "oauth-2025-04-20" },
+        })
+      : new Anthropic({ apiKey: credential });
   }
 
   async categorize(
@@ -39,12 +51,22 @@ export class ClaudeProvider implements AIProvider {
       pastCorrections
     );
 
-    const response = await this.client.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 4096,
-      system: SYSTEM_PROMPT,
-      messages: [{ role: "user", content: prompt }],
-    });
+    let response: Anthropic.Message;
+    try {
+      response = await this.client.messages.create({
+        model: this.model,
+        max_tokens: 4096,
+        system: SYSTEM_PROMPT,
+        messages: [{ role: "user", content: prompt }],
+      });
+    } catch (err) {
+      if (this.isOAuth && err instanceof Anthropic.AuthenticationError) {
+        throw new Error(
+          "Claude OAuth token was rejected or has expired. Paste a fresh token in Settings > AI."
+        );
+      }
+      throw err;
+    }
 
     const text =
       response.content[0].type === "text" ? response.content[0].text : "";

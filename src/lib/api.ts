@@ -135,6 +135,7 @@ export function testBankConnection(
 export function saveAIConfig(config: {
   provider: "claude" | "ollama" | "none";
   apiKey?: string;
+  claudeModel?: string;
   ollamaUrl?: string;
   ollamaModel?: string;
 }) {

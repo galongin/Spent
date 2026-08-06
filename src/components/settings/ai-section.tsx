@@ -13,7 +13,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { RECOMMENDED_OLLAMA_MODELS, type AppSettings } from "@/lib/types";
+import {
+  CLAUDE_MODELS,
+  RECOMMENDED_OLLAMA_MODELS,
+  type AppSettings,
+} from "@/lib/types";
 import { getSettings, saveAIConfig } from "@/lib/api";
 import { OllamaModelStatus } from "./ollama-model-status";
 import { SectionShell, SettingCard } from "./section-shell";
@@ -29,6 +33,20 @@ function ollamaModelDescription(
   tModels: ReturnType<typeof useTranslations<"ollamaModels">>,
 ): string {
   const key = ollamaModelKey(name);
+  try {
+    const translated = tModels(key);
+    return translated && translated !== key ? translated : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function claudeModelDescription(
+  id: string,
+  fallback: string,
+  tModels: ReturnType<typeof useTranslations<"claudeModels">>,
+): string {
+  const key = ollamaModelKey(id);
   try {
     const translated = tModels(key);
     return translated && translated !== key ? translated : fallback;
@@ -64,11 +82,13 @@ function AIForm({ settings }: { settings: AppSettings }) {
   const t = useTranslations("settings.ai");
   const tCommon = useTranslations("common");
   const tModels = useTranslations("ollamaModels");
+  const tClaudeModels = useTranslations("claudeModels");
   const queryClient = useQueryClient();
   const [provider, setProvider] = useState<AppSettings["aiProvider"]>(
     settings.aiProvider
   );
   const [apiKey, setApiKey] = useState("");
+  const [claudeModel, setClaudeModel] = useState(settings.claudeModel);
   const [ollamaUrl, setOllamaUrl] = useState(settings.ollamaUrl);
   const [ollamaModel, setOllamaModel] = useState(settings.ollamaModel);
 
@@ -77,6 +97,7 @@ function AIForm({ settings }: { settings: AppSettings }) {
       saveAIConfig({
         provider,
         apiKey: provider === "claude" && apiKey ? apiKey : undefined,
+        claudeModel: provider === "claude" ? claudeModel : undefined,
         ollamaUrl: provider === "ollama" ? ollamaUrl : undefined,
         ollamaModel: provider === "ollama" ? ollamaModel : undefined,
       }),
@@ -136,18 +157,58 @@ function AIForm({ settings }: { settings: AppSettings }) {
           title={t("claudeKeyCardTitle")}
           description={t("claudeKeyCardDescription")}
         >
-          <div className="space-y-2">
-            <Label htmlFor="claude-key">{t("apiKeyLabel")}</Label>
-            <Input
-              id="claude-key"
-              type="password"
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              placeholder="sk-ant-..."
-            />
-            <p className="text-xs text-muted-foreground">
-              {t("leaveBlankHint")}
-            </p>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="claude-key">{t("apiKeyLabel")}</Label>
+              <Input
+                id="claude-key"
+                type="password"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                placeholder="sk-ant-..."
+              />
+              <p className="text-xs text-muted-foreground">
+                {t("leaveBlankHint")}
+              </p>
+            </div>
+            <div className="space-y-2">
+              <Label>{t("modelLabel")}</Label>
+              <Select
+                value={claudeModel}
+                onValueChange={(v) => v && setClaudeModel(v)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CLAUDE_MODELS.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      <div className="flex items-center gap-2">
+                        <span>{m.name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {t("claudeModelCostEstimate", {
+                            cost: m.estCostPer1000Txns.toFixed(2),
+                          })}
+                        </span>
+                        {m.recommended && (
+                          <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
+                            {t("recommendedTag")}
+                          </span>
+                        )}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {(() => {
+                  const m = CLAUDE_MODELS.find((m) => m.id === claudeModel);
+                  return m
+                    ? claudeModelDescription(m.id, m.description, tClaudeModels)
+                    : "";
+                })()}
+              </p>
+            </div>
           </div>
         </SettingCard>
       )}
