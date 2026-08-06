@@ -4,7 +4,7 @@ import {
   getRequiresManualTwoFactor,
 } from "@/server/db/queries/bank-credentials";
 import { scrapeBank } from "@/server/scrapers";
-import type { BankProvider } from "@/lib/types";
+import { BANK_PROVIDERS, type BankProvider } from "@/lib/types";
 import { getWorkspaceIdFromRequest } from "@/server/lib/workspace-context";
 
 export async function POST(request: Request) {
@@ -26,6 +26,20 @@ export async function POST(request: Request) {
       { success: false, message: "No credentials found for this account" },
       { status: 400 }
     );
+  }
+
+  // Programmatic-2FA providers (One Zero) need an interactive SMS enrollment
+  // that only the sync flow provides. Without the stored long-term token the
+  // generic scrape below would fail with a cryptic otpCodeRetriever error.
+  const providerInfo = BANK_PROVIDERS.find((b) => b.id === body.provider);
+  if (
+    providerInfo?.supportsProgrammaticTwoFactor &&
+    !credentials.otpLongTermToken
+  ) {
+    return NextResponse.json({
+      success: false,
+      message: `${providerInfo.name} needs a one-time SMS code before it can be tested. Save the credentials and run a sync - Spent will ask for the code and remember it for future syncs.`,
+    });
   }
 
   const manualTwoFactor =

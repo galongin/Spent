@@ -45,6 +45,38 @@ export interface OneZeroFirstSyncResult extends ScrapeResult {
 
 const SCRAPER_TIMEOUT_MS = 60000;
 
+/**
+ * The library's OneZero HTTP calls have no timeout and throw raw TypeErrors
+ * when the identity server returns an error payload (e.g. OTP rate limiting).
+ * Bound each step and convert throws into readable scrape failures.
+ */
+async function step<T>(
+  what: string,
+  run: () => Promise<T>
+): Promise<{ ok: true; value: T } | { ok: false; errorMessage: string }> {
+  let timeoutHandle: NodeJS.Timeout | undefined;
+  try {
+    const value = await Promise.race([
+      run(),
+      new Promise<never>((_, reject) => {
+        timeoutHandle = setTimeout(
+          () => reject(new Error(`${what} timed out`)),
+          SCRAPER_TIMEOUT_MS
+        );
+      }),
+    ]);
+    return { ok: true, value };
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : "unexpected error";
+    return {
+      ok: false,
+      errorMessage: `${what} failed (${detail}). If this keeps happening, One Zero may be throttling code requests - wait an hour before trying again.`,
+    };
+  } finally {
+    clearTimeout(timeoutHandle);
+  }
+}
+
 function buildScraper(startDate: Date) {
   return createScraper({
     companyId: CompanyTypes.oneZero,
@@ -86,7 +118,13 @@ export async function scrapeOneZeroFirstTime(
 ): Promise<OneZeroFirstSyncResult> {
   const scraper = buildScraper(opts.startDate);
 
-  const trigger = await scraper.triggerTwoFactorAuth(opts.phoneNumber);
+  const triggerStep = await step("Requesting the SMS code", () =>
+    scraper.triggerTwoFactorAuth(opts.phoneNumber)
+  );
+  if (!triggerStep.ok) {
+    return { success: false, accounts: [], errorMessage: triggerStep.errorMessage };
+  }
+  const trigger = triggerStep.value;
   if (!trigger.success) {
     return {
       success: false,
@@ -109,7 +147,13 @@ export async function scrapeOneZeroFirstTime(
   }
   opts.onOtpSubmitted?.();
 
-  const tokenResult = await scraper.getLongTermTwoFactorToken(otpCode);
+  const tokenStep = await step("Verifying the SMS code", () =>
+    scraper.getLongTermTwoFactorToken(otpCode)
+  );
+  if (!tokenStep.ok) {
+    return { success: false, accounts: [], errorMessage: tokenStep.errorMessage };
+  }
+  const tokenResult = tokenStep.value;
   if (!tokenResult.success) {
     return {
       success: false,
@@ -122,11 +166,24 @@ export async function scrapeOneZeroFirstTime(
 
   const longTermToken = tokenResult.longTermTwoFactorAuthToken;
 
-  const scrapeResult = await scraper.scrape({
-    email: opts.email,
-    password: opts.password,
-    otpLongTermToken: longTermToken,
-  });
+  const scrapeStep = await step("Fetching transactions", () =>
+    scraper.scrape({
+      email: opts.email,
+      password: opts.password,
+      otpLongTermToken: longTermToken,
+    })
+  );
+  if (!scrapeStep.ok) {
+    // Keep the token: the 2FA enrollment succeeded even though the scrape
+    // failed, so the next sync can skip the SMS.
+    return {
+      success: false,
+      accounts: [],
+      errorMessage: scrapeStep.errorMessage,
+      otpLongTermToken: longTermToken,
+    };
+  }
+  const scrapeResult = scrapeStep.value;
 
   if (!scrapeResult.success) {
     return {
@@ -148,11 +205,17 @@ export async function scrapeOneZeroWithToken(
   opts: OneZeroSubsequentSyncOptions
 ): Promise<ScrapeResult> {
   const scraper = buildScraper(opts.startDate);
-  const scrapeResult = await scraper.scrape({
-    email: opts.email,
-    password: opts.password,
-    otpLongTermToken: opts.otpLongTermToken,
-  });
+  const scrapeStep = await step("Fetching transactions", () =>
+    scraper.scrape({
+      email: opts.email,
+      password: opts.password,
+      otpLongTermToken: opts.otpLongTermToken,
+    })
+  );
+  if (!scrapeStep.ok) {
+    return { success: false, accounts: [], errorMessage: scrapeStep.errorMessage };
+  }
+  const scrapeResult = scrapeStep.value;
 
   if (!scrapeResult.success) {
     return {

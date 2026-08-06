@@ -58,6 +58,15 @@ function classifyError(error: unknown): {
   }
   const msg = error.message;
 
+  // Headful browser requested but the machine has no display server.
+  if (/Missing X server/i.test(msg)) {
+    return {
+      retryable: false,
+      friendly:
+        "A visible browser was requested but this machine has no display. Disable 'Show browser during sync' in settings, or start Spent with access to a display (DISPLAY env var, e.g. WSLg or xvfb-run).",
+    };
+  }
+
   // Bot-protection block from the bank. The Isracard variant returns
   // "result: Block Automation" out of the ValidateIdData endpoint, so this
   // must match BEFORE the ValidateIdData credential check below.
@@ -229,6 +238,15 @@ interface ScrapeBankOptions {
   manualTwoFactor?: boolean;
 }
 
+// A headful browser needs a display server on Linux; on macOS and Windows
+// one is always there.
+function hasDisplay(): boolean {
+  return (
+    process.platform !== "linux" ||
+    Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY)
+  );
+}
+
 export async function scrapeBank(
   workspaceId: number,
   provider: BankProvider,
@@ -238,7 +256,24 @@ export async function scrapeBank(
 ): Promise<ScrapeResult> {
   const workspaceShowBrowser =
     getWorkspaceSetting(workspaceId, "scraper_show_browser") === "true";
-  const showBrowser = options.manualTwoFactor === true || workspaceShowBrowser;
+  let showBrowser = options.manualTwoFactor === true || workspaceShowBrowser;
+
+  if (showBrowser && !hasDisplay()) {
+    if (options.manualTwoFactor) {
+      // 2FA needs the user to interact with the browser; headless would
+      // just hang at the challenge, so fail fast with an actionable message.
+      return {
+        success: false,
+        accounts: [],
+        errorMessage:
+          "This account needs a visible browser for 2FA, but the machine running Spent has no display. Start Spent with access to a display (DISPLAY env var, e.g. WSLg or xvfb-run) and try again.",
+      };
+    }
+    console.warn(
+      "[scraper] 'Show browser during sync' is on but no display is available; falling back to headless"
+    );
+    showBrowser = false;
+  }
   const MAX_ATTEMPTS = 2;
   let lastError: unknown = null;
 

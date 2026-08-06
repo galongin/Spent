@@ -84,6 +84,9 @@ export function friendlyAIError(err: unknown, modelName: string): string {
   if (/ECONNREFUSED|fetch failed/i.test(msg)) {
     return "Ollama is not reachable. Make sure it's installed and that no firewall is blocking port 11434.";
   }
+  if (/oauth token/i.test(msg)) {
+    return msg;
+  }
   if (/Anthropic|api[_-]?key|401|403/i.test(msg)) {
     return "Claude API request was rejected. Check your API key in settings.";
   }
@@ -229,6 +232,17 @@ async function syncOneCredential(
       manualTwoFactor,
       send,
     });
+  } catch (err) {
+    // A throw (vs a returned failure) must still finalize the sync run,
+    // otherwise the row stays 'running' forever.
+    result = {
+      success: false,
+      accounts: [],
+      errorMessage:
+        err instanceof Error
+          ? err.message.replace(/\b\d{5,}\b/g, "[REDACTED]")
+          : "Unknown scrape error",
+    };
   } finally {
     cancelOtpRequest(syncRunId, "Scrape completed");
   }
