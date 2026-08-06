@@ -105,10 +105,10 @@ export function SyncProgressDialog({
             {done
               ? aiWarning
                 ? "Connect an AI provider to auto-categorize transactions."
-                : "Pulling fresh data from your banks. You're up to date."
+                : "Pulling fresh data from your banks and cards. You're up to date."
               : stage
                 ? STAGE_LABELS[stage] ?? "Working…"
-                : "Reaching out to your banks…"}
+                : "Reaching out to your banks and cards…"}
           </DialogDescription>
         </div>
 

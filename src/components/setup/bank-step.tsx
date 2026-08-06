@@ -592,7 +592,7 @@ function CredentialForm({
             {info.name}
           </div>
           <div className="mt-1 text-[9px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
-            {info.kind === "bank" ? "Bank" : "Credit cards"}
+            {info.kind === "bank" ? "Bank" : "Credit card"}
           </div>
         </div>
         <button

@@ -76,8 +76,8 @@
     "needsAttentionLowConfidence": "ביטחון AI נמוך",
     "needsAttentionFlagged": "סומן לבדיקה",
     "allClear": "הכל תקין.",
-    "bankConnections": "חיבורי בנקים",
-    "noBanksConnectedYet": "עדיין לא חוברו בנקים.",
+    "bankConnections": "חיבורים",
+    "noBanksConnectedYet": "עדיין לא חוברו חשבונות.",
     "manage": "ניהול ←",
     "statusOk": "תקין",
     "statusStale": "ישן",
@@ -86,10 +86,10 @@
     "lastAttemptFailed": "הניסיון האחרון נכשל"
   },
   "syncPill": {
-    "noBanksConnected": "לא חוברו בנקים",
+    "noBanksConnected": "לא חוברו חשבונות",
     "neverSynced": "לא סונכרן",
-    "oneBankFailed": "סנכרון נכשל בבנק אחד",
-    "banksFailed": "סנכרון נכשל ב־{count} בנקים",
+    "oneBankFailed": "סנכרון נכשל בחשבון אחד",
+    "banksFailed": "סנכרון נכשל ב־{count} חשבונות",
     "lastSyncRelative": "סנכרון אחרון {time}",
     "syncedRelative": "סונכרן {time}",
     "syncMayBeStuck": "ייתכן שהסנכרון תקוע",
@@ -116,9 +116,9 @@
   },
   "syncFailureBanner": {
     "oneBankTitle": "סנכרון נכשל עבור {bank}",
-    "multiBankTitle": "סנכרון נכשל ב־{count} בנקים",
+    "multiBankTitle": "סנכרון נכשל ב־{count} חשבונות",
     "twoFaHelper": "חלק מהבנקים (בעיקר יהב) חוסמים סקרייפינג כשמופעל אימות דו־שלבי. כבו אותו בצד הבנק ונסו שוב.",
-    "reconnectBank": "חיבור הבנק מחדש",
+    "reconnectBank": "חיבור החשבון מחדש",
     "fallbackErrorMsg": "הסנכרון נכשל"
   },
   "aiBanner": {
@@ -282,7 +282,7 @@
       "groupAdvanced": "מתקדם",
       "general": "כללי",
       "appearance": "מראה",
-      "bank": "חשבונות בנק",
+      "bank": "בנקים וכרטיסים",
       "ai": "ספק AI",
       "categories": "קטגוריות",
       "data": "נתונים ופרטיות"
@@ -346,15 +346,21 @@
       "languageSaving": "מחליף שפה…"
     },
     "bank": {
-      "title": "חשבונות בנק",
+      "title": "בנקים וכרטיסים",
       "description": "מוסדות מחוברים. אישורי הגישה מוצפנים ב־AES-256-GCM ואינם עוזבים את המחשב שלכם.",
-      "banksConnectedOne": "בנק {count} מחובר",
-      "banksConnectedOther": "{count} בנקים מחוברים",
       "lastSync": "סנכרון אחרון {time}",
       "syncAll": "סנכרון של הכל",
       "syncing": "מסנכרן…",
-      "addBank": "הוספת בנק",
-      "noneConnectedPrompt": "עדיין לא חוברו בנקים. לחצו על <addBankBold>הוספת בנק</addBankBold> כדי לחבר אחד.",
+      "addBank": "הוספת חשבון",
+      "sectionBanks": "חשבונות בנק",
+      "sectionCards": "כרטיסי אשראי",
+      "countBanksOne": "בנק אחד",
+      "countBanksOther": "{count} בנקים",
+      "countCardsOne": "כרטיס אחד",
+      "countCardsOther": "{count} כרטיסים",
+      "connectedSummary": "{parts} מחוברים",
+      "noneConnectedCount": "עדיין לא חובר דבר",
+      "noneConnectedPrompt": "עדיין לא חוברו חשבונות. לחצו על <addBankBold>הוספת חשבון</addBankBold> כדי לחבר אחד.",
       "transactionsCount": "{count} תנועות",
       "transactionsCountWithSync": "{count} תנועות · סנכרון אחרון {time}",
       "transactionsCountNever": "{count} תנועות · לא סונכרן",
@@ -374,15 +380,16 @@
       "providerCardTitle": "ספק",
       "providerCardDescription": "ניתן להחליף בכל עת. הסיווגים הקיימים יישמרו.",
       "providerClaudeTitle": "Claude (Anthropic)",
-      "providerClaudeDesc": "מהיר ומדויק. API בתשלום. השתמשו במפתח API שלכם.",
+      "providerClaudeDesc": "מהיר ומדויק. API בתשלום. השתמשו במפתח API או טוקן OAuth שלכם.",
       "providerOllamaTitle": "Ollama (מקומי)",
       "providerOllamaDesc": "חינמי, פרטי, רץ על המחשב שלכם. דורש הורדת מודל.",
       "providerNoneTitle": "ללא",
       "providerNoneDesc": "דילוג על הסיווג. שייכו קטגוריות ידנית.",
-      "claudeKeyCardTitle": "מפתח Claude API",
-      "claudeKeyCardDescription": "הדביקו את המפתח שלכם מ־console.anthropic.com. הוא מוצפן במנוחה עם AES-256-GCM.",
-      "apiKeyLabel": "מפתח API",
+      "claudeKeyCardTitle": "מפתח Claude API או טוקן OAuth",
+      "claudeKeyCardDescription": "הדביקו מפתח API (...sk-ant-api) או טוקן OAuth (...sk-ant-oat). שניהם מוצפנים במנוחה עם AES-256-GCM.",
+      "apiKeyLabel": "מפתח API / טוקן OAuth",
       "leaveBlankHint": "השאירו ריק כדי לשמור על המפתח הקיים.",
+      "claudeModelCostEstimate": "≈ ${cost} ל־1,000 תנועות",
       "ollamaCardTitle": "הגדרות Ollama",
       "ollamaCardDescription": "Spent מפעיל את Ollama אוטומטית אם הוא מותקן ולא רץ.",
       "ollamaUrlLabel": "כתובת Ollama",
@@ -430,7 +437,7 @@
       "browserVisibleSaved": "הדפדפן יהיה גלוי בסנכרון הבא",
       "browserHiddenSaved": "הדפדפן יישאר מוסתר",
       "storageCardTitle": "איך הנתונים שלכם נשמרים",
-      "storageCardDescription": "אישורי הבנק ומפתח ה־Claude API שלכם מוצפנים עם AES-256-GCM. מפתח ההצפנה נמצא ב־data/.encryption-key במחשב שלכם (מחוץ ל־git) ומיוצר אוטומטית בהפעלה הראשונה. כל נתוני התנועות נמצאים ב־data/spent.db. כדי לאפס הכל, עצרו את שרת הפיתוח ומחקו את תיקיית data/.",
+      "storageCardDescription": "אישורי הבנק ואישור ה־Claude שלכם (מפתח API או טוקן OAuth) מוצפנים עם AES-256-GCM. מפתח ההצפנה נמצא ב־data/.encryption-key במחשב שלכם (מחוץ ל־git) ומיוצר אוטומטית בהפעלה הראשונה. כל נתוני התנועות נמצאים ב־data/spent.db. כדי לאפס הכל, עצרו את שרת הפיתוח ומחקו את תיקיית data/.",
       "excludedTitle": "בתי עסק מוחרגים",
       "excludedDescription": "בתי עסק שעסקאותיהם העתידיות יוחרגו אוטומטית מכל סכומי ההוצאה. עסקאות מוחרגות עדיין מופיעות ברשימה, מעומעמות.",
       "excludedLoading": "טוען…",
@@ -546,7 +553,7 @@
     "aiBackButton": "← חזרה",
     "aiContinueButton": "המשך ←",
     "aiSavingButton": "שומר...",
-    "aiClaudeKeyLabel": "מפתח API",
+    "aiClaudeKeyLabel": "מפתח API / טוקן OAuth",
     "aiClaudeGetKey": "השגת מפתח ↗",
     "aiClaudeShow": "הצגה",
     "aiClaudeHide": "הסתרה",
@@ -727,8 +734,12 @@
         "placeholder": "הסיסמה שאתם משתמשים בה ב־digital.isracard.co.il",
         "hint": "אותה סיסמה שאתם משתמשים בה להתחברות באתר ישראכרט."
       },
-      "username": { "label": "שם משתמש" },
-      "userCode": { "label": "קוד משתמש" },
+      "username": {
+        "label": "שם משתמש"
+      },
+      "userCode": {
+        "label": "קוד משתמש"
+      },
       "num": {
         "label": "מספר חשבון",
         "discountPlaceholder": "מספר חשבון דיסקונט שלכם",
@@ -759,6 +770,15 @@
     "llama3_2_1b": "הקטן והמהיר ביותר. קצת פחות מדויק.",
     "llama3_1_8b": "איכות גבוהה יותר, איטי יותר, הורדה גדולה יותר.",
     "qwen2_5_3b": "מודל חלופי 3B של עליבאבא."
+  },
+  "claudeModels": {
+    "claude_haiku_4_5_20251001": "המהיר והזול ביותר. מדויק מספיק לסיווג.",
+    "claude_sonnet_5": "חכם יותר עם בתי עסק לא ברורים. בערך פי 3 בעלות.",
+    "claude_opus_5": "בעל היכולת הגבוהה ביותר. מוגזם לרוב הסיווגים."
+  },
+  "providerKind": {
+    "bank": "בנק",
+    "card": "כרטיס"
   },
   "formatters": {
     "neverSynced": "לא סונכרן",

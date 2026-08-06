@@ -14,7 +14,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ProviderBadge } from "@/components/setup/provider-badge";
-import { BANK_PROVIDERS, type BankProviderInfo, type Integration } from "@/lib/types";
+import {
+  BANK_PROVIDERS,
+  type BankKind,
+  type BankProviderInfo,
+  type Integration,
+} from "@/lib/types";
 import {
   deleteIntegration,
   getIntegrationCredentials,
@@ -98,7 +103,7 @@ function SheetBody({
             <SheetTitle>{connected?.label ?? info.name}</SheetTitle>
             <SheetDescription className="mt-0.5">
               {mode === "add"
-                ? "Connect this bank to sync transactions."
+                ? `Connect this ${info.kind === "bank" ? "bank" : "credit card"} to sync transactions.`
                 : connected
                   ? `${info.name} · ${connected.transactionCount} transactions`
                   : info.blurb}
@@ -126,7 +131,11 @@ function SheetBody({
 
       {mode === "edit" && connected ? (
         <div className="border-t border-border/40 p-6">
-          <DangerZone credentialId={connected.id} onRemoved={onClose} />
+          <DangerZone
+            credentialId={connected.id}
+            kind={info.kind}
+            onRemoved={onClose}
+          />
         </div>
       ) : null}
     </div>
@@ -304,8 +313,8 @@ function CredentialsForm({
           placeholder={`e.g. Personal card, ${info.name} (2)`}
         />
         <p className="text-xs text-muted-foreground">
-          Shown in your bank list. Use a distinct label when you connect the same
-          bank more than once.
+          Shown in your account list. Use a distinct label when you connect the
+          same {info.kind === "bank" ? "bank" : "card"} more than once.
         </p>
       </div>
 
@@ -416,9 +425,11 @@ function RecentSyncCard({
 
 function DangerZone({
   credentialId,
+  kind,
   onRemoved,
 }: {
   credentialId: number;
+  kind: BankKind;
   onRemoved: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -428,7 +439,9 @@ function DangerZone({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["integrations"] });
       queryClient.invalidateQueries({ queryKey: ["setupStatus"] });
-      toast.success("Bank disconnected");
+      toast.success(
+        kind === "bank" ? "Bank disconnected" : "Credit card disconnected"
+      );
       onRemoved();
     },
   });
@@ -438,7 +451,9 @@ function DangerZone({
       <div className="flex items-start gap-3">
         <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-medium">Disconnect this bank</div>
+          <div className="text-sm font-medium">
+            Disconnect this {kind === "bank" ? "bank" : "credit card"}
+          </div>
           <p className="mt-0.5 text-xs text-muted-foreground">
             Removes credentials. Existing transactions stay.
           </p>

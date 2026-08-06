@@ -76,8 +76,8 @@
     "needsAttentionLowConfidence": "Low AI confidence",
     "needsAttentionFlagged": "Flagged for review",
     "allClear": "All clear.",
-    "bankConnections": "Bank connections",
-    "noBanksConnectedYet": "No banks connected yet.",
+    "bankConnections": "Connections",
+    "noBanksConnectedYet": "No accounts connected yet.",
     "manage": "Manage →",
     "statusOk": "OK",
     "statusStale": "Stale",
@@ -86,10 +86,10 @@
     "lastAttemptFailed": "Last attempt failed"
   },
   "syncPill": {
-    "noBanksConnected": "No banks connected",
+    "noBanksConnected": "No accounts connected",
     "neverSynced": "Never synced",
-    "oneBankFailed": "1 bank failed",
-    "banksFailed": "{count} banks failed",
+    "oneBankFailed": "1 account failed",
+    "banksFailed": "{count} accounts failed",
     "lastSyncRelative": "Last sync {time}",
     "syncedRelative": "Synced {time}",
     "syncMayBeStuck": "Sync may be stuck",
@@ -116,9 +116,9 @@
   },
   "syncFailureBanner": {
     "oneBankTitle": "Sync failed for {bank}",
-    "multiBankTitle": "Sync failed for {count} banks",
+    "multiBankTitle": "Sync failed for {count} accounts",
     "twoFaHelper": "Some banks (notably Yahav) block scraping when 2FA is on. Disable it on the bank side and try again.",
-    "reconnectBank": "Reconnect bank",
+    "reconnectBank": "Reconnect account",
     "fallbackErrorMsg": "Sync failed"
   },
   "aiBanner": {
@@ -282,7 +282,7 @@
       "groupAdvanced": "Advanced",
       "general": "General",
       "appearance": "Appearance",
-      "bank": "Bank accounts",
+      "bank": "Banks & cards",
       "ai": "AI provider",
       "categories": "Categories",
       "data": "Data & privacy"
@@ -346,15 +346,21 @@
       "languageSaving": "Switching language…"
     },
     "bank": {
-      "title": "Bank accounts",
+      "title": "Banks & cards",
       "description": "Connected institutions. Credentials are encrypted with AES-256-GCM and never leave your machine.",
-      "banksConnectedOne": "{count} bank connected",
-      "banksConnectedOther": "{count} banks connected",
       "lastSync": "Last sync {time}",
       "syncAll": "Sync all",
       "syncing": "Syncing…",
-      "addBank": "Add bank",
-      "noneConnectedPrompt": "No banks connected yet. Click <addBankBold>Add bank</addBankBold> to connect one.",
+      "addBank": "Add account",
+      "sectionBanks": "Bank accounts",
+      "sectionCards": "Credit cards",
+      "countBanksOne": "{count} bank",
+      "countBanksOther": "{count} banks",
+      "countCardsOne": "{count} card",
+      "countCardsOther": "{count} cards",
+      "connectedSummary": "{parts} connected",
+      "noneConnectedCount": "Nothing connected yet",
+      "noneConnectedPrompt": "No accounts connected yet. Click <addBankBold>Add account</addBankBold> to connect one.",
       "transactionsCount": "{count} transactions",
       "transactionsCountWithSync": "{count} transactions · last sync {time}",
       "transactionsCountNever": "{count} transactions · never synced",
@@ -374,15 +380,16 @@
       "providerCardTitle": "Provider",
       "providerCardDescription": "Switch any time. Your existing categorizations are kept.",
       "providerClaudeTitle": "Claude (Anthropic)",
-      "providerClaudeDesc": "Fast and accurate. Paid API. Bring your own API key.",
+      "providerClaudeDesc": "Fast and accurate. Paid API. Bring your own API key or OAuth token.",
       "providerOllamaTitle": "Ollama (Local)",
       "providerOllamaDesc": "Free, private, runs on your machine. Needs a model download.",
       "providerNoneTitle": "None",
       "providerNoneDesc": "Skip categorization. Assign categories manually.",
-      "claudeKeyCardTitle": "Claude API key",
-      "claudeKeyCardDescription": "Paste your key from console.anthropic.com. It's encrypted at rest with AES-256-GCM.",
-      "apiKeyLabel": "API key",
+      "claudeKeyCardTitle": "Claude API key or OAuth token",
+      "claudeKeyCardDescription": "Paste an API key (sk-ant-api...) or an OAuth token (sk-ant-oat...). Either is encrypted at rest with AES-256-GCM.",
+      "apiKeyLabel": "API key / OAuth token",
       "leaveBlankHint": "Leave blank to keep your existing key.",
+      "claudeModelCostEstimate": "≈ ${cost} / 1,000 transactions",
       "ollamaCardTitle": "Ollama configuration",
       "ollamaCardDescription": "Spent auto-starts Ollama if it's installed but not running.",
       "ollamaUrlLabel": "Ollama URL",
@@ -430,7 +437,7 @@
       "browserVisibleSaved": "Browser will be visible on next sync",
       "browserHiddenSaved": "Browser will stay hidden",
       "storageCardTitle": "How your data is stored",
-      "storageCardDescription": "Bank credentials and your Claude API key are encrypted with AES-256-GCM. The encryption key lives at data/.encryption-key on your machine (gitignored) and is auto-generated on first run. All transaction data lives in data/spent.db. To reset everything, stop the dev server and delete the data/ directory.",
+      "storageCardDescription": "Bank credentials and your Claude credential (API key or OAuth token) are encrypted with AES-256-GCM. The encryption key lives at data/.encryption-key on your machine (gitignored) and is auto-generated on first run. All transaction data lives in data/spent.db. To reset everything, stop the dev server and delete the data/ directory.",
       "excludedTitle": "Excluded merchants",
       "excludedDescription": "Merchants whose future transactions are automatically excluded from all spending totals. Excluded transactions still appear in the list, faded.",
       "excludedLoading": "Loading…",
@@ -546,7 +553,7 @@
     "aiBackButton": "← Back",
     "aiContinueButton": "Continue →",
     "aiSavingButton": "Saving...",
-    "aiClaudeKeyLabel": "API key",
+    "aiClaudeKeyLabel": "API key / OAuth token",
     "aiClaudeGetKey": "Get a key ↗",
     "aiClaudeShow": "show",
     "aiClaudeHide": "hide",
@@ -727,8 +734,12 @@
         "placeholder": "Password you use on digital.isracard.co.il",
         "hint": "The same password you use to log in on the Isracard website."
       },
-      "username": { "label": "Username" },
-      "userCode": { "label": "User Code" },
+      "username": {
+        "label": "Username"
+      },
+      "userCode": {
+        "label": "User Code"
+      },
       "num": {
         "label": "Account Number",
         "discountPlaceholder": "Your Discount account number",
@@ -759,6 +770,15 @@
     "llama3_2_1b": "Smallest and fastest. Slightly less accurate.",
     "llama3_1_8b": "Higher quality, slower, larger download.",
     "qwen2_5_3b": "Alternative 3B model from Alibaba."
+  },
+  "claudeModels": {
+    "claude_haiku_4_5_20251001": "Fastest and cheapest. Accurate enough for categorizing.",
+    "claude_sonnet_5": "Smarter on ambiguous merchants. About 3x the cost.",
+    "claude_opus_5": "Most capable. Overkill for most categorization."
+  },
+  "providerKind": {
+    "bank": "Bank",
+    "card": "Card"
   },
   "formatters": {
     "neverSynced": "Never synced",

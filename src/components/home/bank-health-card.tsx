@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { CardShell, CardAction } from "./card-shell";
+import { ProviderKindTag } from "@/components/shared/kind-tag";
 import { formatLastSync } from "@/lib/formatters";
 import { translateProviderName, useFormatterLabels } from "@/lib/i18n-data";
-import type { HomeBankHealthItem } from "@/lib/types";
+import { getProviderInfo, type HomeBankHealthItem } from "@/lib/types";
 
 interface Props {
   items: HomeBankHealthItem[];
@@ -52,6 +53,7 @@ function Row({ item }: { item: HomeBankHealthItem }) {
   const labels = useFormatterLabels();
   const { providerName, lastSyncAt, status, errorMessage, provider } = item;
   const displayName = translateProviderName(provider, providerName, tBanks);
+  const kind = getProviderInfo(provider)?.kind;
 
   return (
     <Link
@@ -62,7 +64,10 @@ function Row({ item }: { item: HomeBankHealthItem }) {
       <div className="flex min-w-0 items-center gap-2.5">
         <StatusDot status={status} />
         <div className="min-w-0">
-          <div className="truncate text-sm font-medium">{displayName}</div>
+          <div className="flex items-center gap-1.5">
+            <span className="truncate text-sm font-medium">{displayName}</span>
+            {kind ? <ProviderKindTag kind={kind} /> : null}
+          </div>
           <div className="text-xs text-muted-foreground">
             {describeLastSync(lastSyncAt, status, labels, t)}
           </div>
