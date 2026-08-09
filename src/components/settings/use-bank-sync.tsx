@@ -38,7 +38,7 @@ export function useBankSync() {
             "Bank";
           toast.warning(`${label} needs a 2FA code`, {
             description:
-              "Use the global Sync button on the dashboard to enter the one-time code. Spent will remember the token for future syncs.",
+              "This sync button can't collect the code. Go to Home and click 'Sync & Categorize' - the sync dialog there will ask for the one-time code. Spent remembers the token afterwards, so this is needed only once.",
             duration: 12000,
             closeButton: true,
           });
