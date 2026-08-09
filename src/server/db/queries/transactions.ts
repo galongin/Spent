@@ -37,6 +37,34 @@ interface InsertResult {
   updated: number;
 }
 
+/** Oldest transaction date for a credential, or null when it has none. */
+export function getOldestTransactionDate(
+  workspaceId: number,
+  credentialId: number
+): string | null {
+  const row = getDb()
+    .prepare(
+      "SELECT MIN(date) AS oldest FROM transactions WHERE workspace_id = ? AND credential_id = ?"
+    )
+    .get(workspaceId, credentialId) as { oldest: string | null };
+  return row.oldest;
+}
+
+/** Most frequent account_number for a credential (for file imports). */
+export function getDominantAccountNumber(
+  workspaceId: number,
+  credentialId: number
+): string | null {
+  const row = getDb()
+    .prepare(
+      `SELECT account_number FROM transactions
+       WHERE workspace_id = ? AND credential_id = ?
+       GROUP BY account_number ORDER BY COUNT(*) DESC LIMIT 1`
+    )
+    .get(workspaceId, credentialId) as { account_number: string } | undefined;
+  return row?.account_number ?? null;
+}
+
 export function insertTransactions(
   workspaceId: number,
   transactions: RawTransaction[],

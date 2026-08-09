@@ -34,6 +34,40 @@ async function fetchJSON<T>(url: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export interface ImportFileSummary {
+  totalRows: number;
+  importable: number;
+  skippedOverlap: number;
+  oldestDate: string | null;
+  newestDate: string | null;
+  cutoffDate: string | null;
+  added?: number;
+  updated?: number;
+  dryRun?: boolean;
+}
+
+export async function importTransactionsFile(
+  credentialId: number,
+  file: File,
+  dryRun: boolean
+): Promise<ImportFileSummary> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("dryRun", dryRun ? "1" : "0");
+  // No Content-Type header: the browser must set the multipart boundary.
+  const res = await fetch(
+    `/api/integrations/${credentialId}/import`,
+    withWorkspaceHeader({ method: "POST", body: form })
+  );
+  const body = (await res.json().catch(() => null)) as
+    | (ImportFileSummary & { error?: string })
+    | null;
+  if (!res.ok || !body) {
+    throw new Error(body?.error ?? "Import failed");
+  }
+  return body;
+}
+
 export function listWorkspaces() {
   return fetchJSON<Workspace[]>("/api/workspaces");
 }

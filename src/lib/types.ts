@@ -409,6 +409,9 @@ export const CLAUDE_MODELS: ClaudeModelInfo[] = [
 
 export const DEFAULT_CLAUDE_MODEL = CLAUDE_MODELS[0].id;
 
+// Providers with a registered file-import format (see src/server/import/).
+export const IMPORT_SUPPORTED_PROVIDERS: BankProvider[] = ["leumi"];
+
 export function getProviderInfo(id: string): BankProviderInfo | undefined {
   return BANK_PROVIDERS.find((b) => b.id === id);
 }

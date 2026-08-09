@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { ProviderBadge } from "@/components/setup/provider-badge";
 import {
   BANK_PROVIDERS,
+  IMPORT_SUPPORTED_PROVIDERS,
   type BankKind,
   type BankProviderInfo,
   type Integration,
@@ -23,9 +24,11 @@ import {
 import {
   deleteIntegration,
   getIntegrationCredentials,
+  importTransactionsFile,
   saveBankCredentials,
   testBankConnection,
   updateIntegrationSettings,
+  type ImportFileSummary,
 } from "@/lib/api";
 import { TwoFactorSection } from "@/components/setup/two-factor-section";
 import { Trash2, AlertTriangle, Loader2 } from "lucide-react";
@@ -126,6 +129,11 @@ function SheetBody({
             lastSyncAt={connected.lastSyncAt}
             transactionCount={connected.transactionCount}
           />
+        ) : null}
+        {mode === "edit" &&
+        connected &&
+        IMPORT_SUPPORTED_PROVIDERS.includes(info.id) ? (
+          <ImportSection credentialId={connected.id} />
         ) : null}
       </div>
 
@@ -418,6 +426,100 @@ function RecentSyncCard({
             ? `Last synced ${formatRelative(lastSyncAt)}`
             : "Never synced"}
         </div>
+      </div>
+    </div>
+  );
+}
+
+function ImportSection({ credentialId }: { credentialId: number }) {
+  const queryClient = useQueryClient();
+  const [file, setFile] = useState<File | null>(null);
+  const [summary, setSummary] = useState<ImportFileSummary | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleFile = async (f: File | null) => {
+    setFile(f);
+    setSummary(null);
+    setError(null);
+    if (!f) return;
+    setBusy(true);
+    try {
+      setSummary(await importTransactionsFile(credentialId, f, true));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not read the file.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleImport = async () => {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await importTransactionsFile(credentialId, file, false);
+      const skipped = result.skippedOverlap
+        ? ` (${result.skippedOverlap} rows already covered by sync)`
+        : "";
+      toast.success(`Imported ${result.added ?? 0} transactions${skipped}`, {
+        description:
+          (result.added ?? 0) > 0
+            ? "Run Categorize on the dashboard to categorize them."
+            : undefined,
+      });
+      for (const key of ["integrations", "transactions", "summary", "home"]) {
+        queryClient.invalidateQueries({ queryKey: [key] });
+      }
+      setFile(null);
+      setSummary(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Import failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div>
+      <div className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+        Import from file
+      </div>
+      <div className="mt-2 space-y-3 rounded-xl border border-border bg-muted/30 px-4 py-3">
+        <p className="text-xs text-muted-foreground">
+          Backfill history beyond what the bank lets Spent sync. Upload the
+          bank&apos;s transaction export (.csv, .xls, or .xlsx); rows already
+          covered by sync are skipped automatically.
+        </p>
+        <Input
+          type="file"
+          accept=".csv,.xls,.xlsx"
+          disabled={busy}
+          onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
+        />
+        {summary ? (
+          <div className="rounded-lg bg-background/60 px-3 py-2 text-xs">
+            <div className="font-medium">
+              {summary.totalRows} rows ({summary.oldestDate} to{" "}
+              {summary.newestDate})
+            </div>
+            <div className="mt-0.5 text-muted-foreground">
+              {summary.importable} will be imported
+              {summary.skippedOverlap > 0
+                ? `; ${summary.skippedOverlap} are already covered by sync (from ${summary.cutoffDate})`
+                : ""}
+              .
+            </div>
+          </div>
+        ) : null}
+        {error ? <p className="text-xs text-destructive">{error}</p> : null}
+        {summary && summary.importable > 0 ? (
+          <Button size="sm" onClick={handleImport} disabled={busy}>
+            {busy
+              ? "Importing…"
+              : `Import ${summary.importable} transactions`}
+          </Button>
+        ) : null}
       </div>
     </div>
   );
