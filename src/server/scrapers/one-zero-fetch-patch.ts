@@ -52,6 +52,32 @@ const MOBILE_HEADERS: Record<string, string> = {
 // Symbol flag on globalThis so HMR / repeated imports never double-wrap fetch.
 const PATCH_FLAG = Symbol.for("spent.oneZeroFetchPatch");
 
+/**
+ * Minimal per-host cookie jar. Cloudflare issues a bot-management cookie
+ * (__cf_bm) on the first response and challenges later requests that do not
+ * send it back - without this, the OTP flow passes its first steps and then
+ * fails on otp/verify with an HTML block page.
+ */
+const cookieJars = new Map<string, Map<string, string>>();
+
+function storeCookies(host: string, response: { headers: Headers }): void {
+  const setCookies = response.headers.getSetCookie?.() ?? [];
+  if (setCookies.length === 0) return;
+  const jar = cookieJars.get(host) ?? new Map<string, string>();
+  for (const line of setCookies) {
+    const pair = line.split(";")[0];
+    const eq = pair.indexOf("=");
+    if (eq > 0) jar.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
+  }
+  cookieJars.set(host, jar);
+}
+
+function cookieHeader(host: string): string | undefined {
+  const jar = cookieJars.get(host);
+  if (!jar || jar.size === 0) return undefined;
+  return Array.from(jar, ([k, v]) => `${k}=${v}`).join("; ");
+}
+
 function isTfdBankUrl(input: RequestInfo | URL): boolean {
   const raw =
     typeof input === "string"
@@ -82,7 +108,7 @@ export function ensureOneZeroFetchPatch(): void {
   });
 
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     if (!isTfdBankUrl(input)) return originalFetch(input, init);
     const url =
       typeof input === "string"
@@ -90,14 +116,19 @@ export function ensureOneZeroFetchPatch(): void {
         : input instanceof URL
           ? input.href
           : input.url;
-    return undiciFetch(url, {
+    const host = new URL(url).hostname;
+    const cookies = cookieHeader(host);
+    const response = await undiciFetch(url, {
       method: init?.method,
       body: init?.body as never,
       headers: {
         ...MOBILE_HEADERS,
+        ...(cookies ? { Cookie: cookies } : {}),
         ...((init?.headers as Record<string, string>) ?? {}),
       },
       dispatcher: mobileAgent,
-    }) as unknown as Promise<Response>;
+    });
+    storeCookies(host, response as unknown as { headers: Headers });
+    return response as unknown as Response;
   }) as typeof fetch;
 }

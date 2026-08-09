@@ -1,18 +1,26 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { startSync, type SyncProgressEvent } from "@/lib/api";
+import { startSync, submitSyncOtp, type SyncProgressEvent } from "@/lib/api";
 
 export interface SyncState {
   syncing: boolean;
   stage: string;
 }
 
+export interface OtpRequest {
+  syncRunId: number;
+  credentialId: number;
+  label: string;
+}
+
 export function useBankSync() {
   const queryClient = useQueryClient();
   const [state, setState] = useState<Record<number, SyncState>>({});
+  const [otpRequest, setOtpRequest] = useState<OtpRequest | null>(null);
+  const cancelsRef = useRef<Record<number, () => void>>({});
 
   const start = useCallback(
     (credentialId: number) => {
@@ -27,21 +35,36 @@ export function useBankSync() {
             [credentialId]: { syncing: true, stage: "Pulling transactions…" },
           }));
         } else if (event.type === "provider-2fa-needed") {
-          cancel();
-          setState((prev) => ({
-            ...prev,
-            [credentialId]: { syncing: false, stage: "" },
-          }));
+          const syncRunId = event.data.syncRunId as number | undefined;
           const label =
             (event.data.label as string | undefined) ??
             (event.data.provider as string | undefined) ??
             "Bank";
-          toast.warning(`${label} needs a 2FA code`, {
-            description:
-              "This sync button can't collect the code. Go to Home and click 'Sync & Categorize' - the sync dialog there will ask for the one-time code. Spent remembers the token afterwards, so this is needed only once.",
-            duration: 12000,
-            closeButton: true,
-          });
+          if (syncRunId != null) {
+            setState((prev) => ({
+              ...prev,
+              [credentialId]: { syncing: true, stage: "Waiting for code…" },
+            }));
+            setOtpRequest({ syncRunId, credentialId, label });
+          } else {
+            cancel();
+            setState((prev) => ({
+              ...prev,
+              [credentialId]: { syncing: false, stage: "" },
+            }));
+            toast.warning(`${label} needs a 2FA code`, {
+              description:
+                "Go to Home and click 'Sync & Categorize' - the sync dialog there will ask for the one-time code.",
+              duration: 12000,
+              closeButton: true,
+            });
+          }
+        } else if (event.type === "provider-2fa-submitted") {
+          setOtpRequest(null);
+          setState((prev) => ({
+            ...prev,
+            [credentialId]: { syncing: true, stage: "Verifying code…" },
+          }));
         } else if (event.type === "provider-2fa-manual") {
           setState((prev) => ({
             ...prev,
@@ -57,6 +80,9 @@ export function useBankSync() {
             },
           }));
         } else if (event.type === "complete") {
+          setOtpRequest((prev) =>
+            prev?.credentialId === credentialId ? null : prev
+          );
           setState((prev) => ({
             ...prev,
             [credentialId]: { syncing: false, stage: "" },
@@ -73,6 +99,9 @@ export function useBankSync() {
           queryClient.invalidateQueries({ queryKey: ["summary"] });
           queryClient.invalidateQueries({ queryKey: ["transactions"] });
         } else if (event.type === "error") {
+          setOtpRequest((prev) =>
+            prev?.credentialId === credentialId ? null : prev
+          );
           setState((prev) => ({
             ...prev,
             [credentialId]: { syncing: false, stage: "" },
@@ -83,14 +112,33 @@ export function useBankSync() {
           });
         }
       });
+      cancelsRef.current[credentialId] = cancel;
     },
     [queryClient]
   );
+
+  const submitOtp = useCallback(
+    async (code: string) => {
+      if (!otpRequest) return;
+      await submitSyncOtp(otpRequest.syncRunId, code);
+    },
+    [otpRequest]
+  );
+
+  const dismissOtp = useCallback(() => {
+    if (!otpRequest) return;
+    cancelsRef.current[otpRequest.credentialId]?.();
+    setState((prev) => ({
+      ...prev,
+      [otpRequest.credentialId]: { syncing: false, stage: "" },
+    }));
+    setOtpRequest(null);
+  }, [otpRequest]);
 
   const stateFor = (credentialId: number): SyncState =>
     state[credentialId] ?? { syncing: false, stage: "" };
 
   const anySyncing = Object.values(state).some((s) => s.syncing);
 
-  return { start, stateFor, anySyncing };
+  return { start, stateFor, anySyncing, otpRequest, submitOtp, dismissOtp };
 }

@@ -23,6 +23,7 @@ import {
 import { ProviderBadge } from "@/components/setup/provider-badge";
 import { SectionShell } from "@/components/settings/section-shell";
 import { BankDetailSheet } from "@/components/settings/bank-detail-sheet";
+import { SyncOtpDialog } from "@/components/settings/sync-otp-dialog";
 import { useBankSync } from "@/components/settings/use-bank-sync";
 import { listIntegrations } from "@/lib/api";
 import { BANK_PROVIDERS, getProviderInfo } from "@/lib/types";
@@ -46,7 +47,8 @@ export default function BankSettingsPage() {
     queryKey: ["integrations"],
     queryFn: listIntegrations,
   });
-  const { start, stateFor, anySyncing } = useBankSync();
+  const { start, stateFor, anySyncing, otpRequest, submitOtp, dismissOtp } =
+    useBankSync();
   const [sheet, setSheet] = useState<SheetState>({
     open: false,
     mode: "edit",
@@ -301,6 +303,21 @@ export default function BankSettingsPage() {
         credentialId={sheet.credentialId}
         connected={sheetIntegration}
         onClose={() => setSheet((s) => ({ ...s, open: false }))}
+      />
+
+      <SyncOtpDialog
+        request={
+          otpRequest
+            ? {
+                ...otpRequest,
+                label:
+                  integrations.find((i) => i.id === otpRequest.credentialId)
+                    ?.label ?? otpRequest.label,
+              }
+            : null
+        }
+        onSubmit={submitOtp}
+        onDismiss={dismissOtp}
       />
     </>
   );
