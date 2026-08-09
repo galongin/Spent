@@ -2,6 +2,7 @@ import "server-only";
 
 import { CompanyTypes, createScraper } from "israeli-bank-scrapers";
 import type { ScrapeResult, ScrapedTransaction } from "./types";
+import { ensureOneZeroFetchPatch } from "./one-zero-fetch-patch";
 
 /**
  * OneZero is the only scraper in israeli-bank-scrapers that actually implements
@@ -78,6 +79,7 @@ async function step<T>(
 }
 
 function buildScraper(startDate: Date) {
+  ensureOneZeroFetchPatch();
   return createScraper({
     companyId: CompanyTypes.oneZero,
     startDate,
