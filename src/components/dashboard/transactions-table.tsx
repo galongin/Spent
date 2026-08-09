@@ -637,6 +637,7 @@ export function TransactionsTable({
                         <TransactionSourceCell
                           provider={txn.provider}
                           accountLabel={txn.accountLabel}
+                          accountNumber={txn.accountNumber}
                         />
                       </TableCell>
                       <TableCell

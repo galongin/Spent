@@ -8,6 +8,7 @@ import { BANK_PROVIDERS } from "@/lib/types";
 interface TransactionSourceCellProps {
   provider: string;
   accountLabel: string | null;
+  accountNumber?: string | null;
 }
 
 export function getAccountDisplayLabel(
@@ -27,6 +28,7 @@ export function getAccountDisplayLabel(
 export function TransactionSourceCell({
   provider,
   accountLabel,
+  accountNumber,
 }: TransactionSourceCellProps) {
   const tBanks = useTranslations("banks");
   const info = BANK_PROVIDERS.find((b) => b.id === provider);
@@ -37,7 +39,14 @@ export function TransactionSourceCell({
   );
 
   const { primary, secondary } = getAccountDisplayLabel(providerName, accountLabel);
-  const tooltip = secondary ? `${primary} · ${secondary}` : primary;
+  // Card providers can hold several cards under one login; the last digits
+  // are the only way to tell which card a charge landed on.
+  const cardSuffix =
+    info?.kind === "card" && accountNumber
+      ? `•${accountNumber.slice(-4)}`
+      : null;
+  const secondaryLine = [secondary, cardSuffix].filter(Boolean).join(" · ");
+  const tooltip = secondaryLine ? `${primary} · ${secondaryLine}` : primary;
 
   return (
     <div className="flex min-w-0 items-center gap-2" title={tooltip}>
@@ -54,8 +63,10 @@ export function TransactionSourceCell({
       )}
       <div className="min-w-0">
         <div className="truncate text-sm leading-tight">{primary}</div>
-        {secondary ? (
-          <div className="truncate text-xs text-muted-foreground">{secondary}</div>
+        {secondaryLine ? (
+          <div className="truncate text-xs text-muted-foreground">
+            {secondaryLine}
+          </div>
         ) : null}
       </div>
     </div>
