@@ -82,6 +82,16 @@ export function insertTransactions(
     "SELECT COUNT(*) as count FROM transactions WHERE workspace_id = ? AND dedup_hash = ?"
   );
 
+  // Banks can return the same transaction with a different timestamp across
+  // scrapes; since the dedup hash includes the full timestamp, that would slip
+  // past as a new row. When a stable bank identifier is present, treat a same
+  // identifier + amount + description on the same day as the same transaction.
+  const identifierDupStmt = db.prepare(
+    `SELECT COUNT(*) as count FROM transactions
+     WHERE workspace_id = ? AND credential_id = ? AND identifier = ?
+       AND original_amount = ? AND description = ? AND substr(date, 1, 10) = ?`
+  );
+
   const insertStmt = db.prepare(`
     INSERT INTO transactions (
       workspace_id, account_number, date, processed_date, original_amount, original_currency,
@@ -121,6 +131,26 @@ export function insertTransactions(
       const { count: existingCount } = existingCountStmt.get(workspaceId, hash) as {
         count: number;
       };
+
+      // Timestamp-variance guard: this exact hash isn't present, but a row with
+      // the same stable identifier + amount + description already exists for
+      // this credential on the same day - it's a re-scrape, not a new charge.
+      const identifierStr =
+        txn.identifier != null ? String(txn.identifier).trim() : "";
+      if (existingCount === 0 && identifierStr !== "") {
+        const { count: idDup } = identifierDupStmt.get(
+          workspaceId,
+          credentialId,
+          identifierStr,
+          txn.originalAmount,
+          txn.description,
+          txn.date.slice(0, 10)
+        ) as { count: number };
+        if (idDup > 0) {
+          updated++;
+          continue;
+        }
+      }
 
       const sequence = batchCount - 1;
       const kind = detectKind(txn.description, provider, txn.chargedAmount);
