@@ -69,10 +69,16 @@ async function step<T>(
     return { ok: true, value };
   } catch (err) {
     const detail = err instanceof Error ? err.message : "unexpected error";
-    return {
-      ok: false,
-      errorMessage: `${what} failed (${detail}). If this keeps happening, One Zero may be throttling code requests - wait an hour before trying again.`,
-    };
+    // A JSON-parse error on '<' means One Zero's Cloudflare returned an HTML
+    // block page instead of an API response. That is an IP-reputation block
+    // (often from repeated attempts), not a rate limit - retrying from the
+    // same network makes it worse; a different network (phone hotspot) is a
+    // fresh IP that gets through.
+    const isCloudflareBlock = /Unexpected token '<'|<!DOCTYPE|<html/i.test(detail);
+    const advice = isCloudflareBlock
+      ? "One Zero's firewall (Cloudflare) is blocking this network's address, usually after repeated attempts. Stop retrying for now and enroll One Zero once from a different network - your phone's hotspot works well since it's a fresh address. Once enrolled, future syncs need far fewer requests."
+      : "If this keeps happening, One Zero may be throttling code requests - wait an hour before trying again.";
+    return { ok: false, errorMessage: `${what} failed. ${advice}` };
   } finally {
     clearTimeout(timeoutHandle);
   }
