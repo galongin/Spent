@@ -48,6 +48,15 @@ export const CREDIT_CARD_PAYMENT_PATTERNS: readonly RegExp[] = [
   /\bAMERICAN\s+EXPRESS\b/i,
 ];
 
+// Money returning from the user's own savings/investments (principal, not
+// income) and clear internal moves. Deposits INTO savings are deliberately
+// absent: those stay an expense and are shown under "Savings & Investments".
+export const SELF_TRANSFER_PATTERNS: readonly RegExp[] = [
+  /משיכה\s*מחיסכון/i, // withdrawal from savings
+  /פירעון\s*פקדון/i, // deposit redemption
+  /מכירת\s*ני["']?ע/i, // securities sale
+];
+
 export function isBankProvider(provider: string): provider is BankProvider {
   return BANK_PROVIDERS_SET.has(provider as BankProvider);
 }
@@ -55,7 +64,10 @@ export function isBankProvider(provider: string): provider is BankProvider {
 function matchesTransferPattern(description: string): boolean {
   const normalized = description.replace(/\s+/g, " ").trim();
   if (!normalized) return false;
-  return CREDIT_CARD_PAYMENT_PATTERNS.some((pattern) => pattern.test(normalized));
+  return (
+    CREDIT_CARD_PAYMENT_PATTERNS.some((pattern) => pattern.test(normalized)) ||
+    SELF_TRANSFER_PATTERNS.some((pattern) => pattern.test(normalized))
+  );
 }
 
 export function detectKind(

@@ -95,7 +95,8 @@ To reset state: delete `data/spent.db*` and `data/.encryption-key`.
 - The `israeli-bank-scrapers` library uses Puppeteer with hardcoded Asia/Jerusalem timezone.
 - Some banks (Yahav) only support 6 months of history.
 - Most banks except OneZero do NOT support 2FA - users must disable it on the bank side.
-- The `identifier` field is not reliably unique across banks. Our dedup uses a composite hash + count, so we don't rely on it.
+- The `identifier` field is not reliably unique across banks. Our dedup uses a composite hash + count, so we don't rely on it. The hash includes the full timestamp, so a re-scrape that shifts the time-of-day would slip past; `insertTransactions` adds an identifier-based guard (same credential + identifier + amount + description on the same day = the same transaction).
+- `detectKind` (`src/server/lib/transfers.ts`) marks bank lines as `transfer` (excluded from expense/income totals) for credit-card bill payments and clear self/savings-return moves (`CREDIT_CARD_PAYMENT_PATTERNS` + `SELF_TRANSFER_PATTERNS`). Deposits into savings stay an expense under the `Savings & Investments` category (gemel/pension/securities buys); person-to-person transfers (Bit/Paybox) deliberately keep counting.
 - `claude-haiku-4-5-20251001` is the default Claude model (cost-effective for categorization). The user can pick another model in Settings > AI; the list lives in `CLAUDE_MODELS` in `src/lib/types.ts` (stored as the `ai_claude_model` global setting).
 - The Claude credential can be an API key (`sk-ant-api...`) or an OAuth token (`sk-ant-oat...`); `ClaudeProvider` auto-detects by prefix and sends OAuth tokens as `Authorization: Bearer` with the `anthropic-beta: oauth-2025-04-20` header.
 
