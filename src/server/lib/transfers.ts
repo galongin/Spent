@@ -26,11 +26,16 @@ export const CREDIT_CARD_PAYMENT_PATTERNS: readonly RegExp[] = [
   // Match כאל / כ.א.ל / כ א ל / כ-א-ל (Israeli abbreviation for Cal credit).
   /כ[\s.\-־]?א[\s.\-־]?ל/i,
   /מקסימום/i,
-  /מאסטרקארד/i,
+  // "מקס איט" = Max It Finance, the Max card issuer (scoped to avoid matching
+  // merchants merely named מקס).
+  /מקס\s*איט/i,
+  // Both spellings appear on statements: מאסטרקארד and מאסטרקרד.
+  /מאסטרק[א]?רד/i,
   /אמריקן\s*אקספרס/i,
   /דיינרס/i,
   /תשלום\s*אשראי/i,
-  /כרטיס\s*אשראי/i,
+  // Singular כרטיס and plural כרטיסי ("כרטיסי אשראי" is a common bill line).
+  /כרטיסי?\s*אשראי/i,
   /חיוב\s*כרטיס/i,
   /חיוב\s*לכרטיס/i,
   /\bISRACARD\b/i,
