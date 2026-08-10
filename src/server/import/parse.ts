@@ -3,8 +3,12 @@ import "server-only";
 import * as XLSX from "xlsx";
 import { ImportFileError, type ImportFormat, type ParsedImportRow } from "./types";
 import { leumiAccountFormat } from "./formats/leumi";
+import { oneZeroMovementsFormat } from "./formats/one-zero";
 
-export const IMPORT_FORMATS: ImportFormat[] = [leumiAccountFormat];
+export const IMPORT_FORMATS: ImportFormat[] = [
+  leumiAccountFormat,
+  oneZeroMovementsFormat,
+];
 
 export function importFormatsForProvider(provider: string): ImportFormat[] {
   return IMPORT_FORMATS.filter((f) => f.provider === provider);
