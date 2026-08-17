@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -37,6 +37,10 @@ import {
   Tags,
   EyeOff,
   Eye,
+  Scissors,
+  ChevronRight,
+  ChevronDown,
+  Trash2,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { formatCurrency, formatDate } from "@/lib/formatters";
@@ -46,7 +50,11 @@ import {
   approveTransactionCategory,
   getCategories,
   setTransactionExcluded,
+  removeTransactionSplit,
+  getTransactionSplit,
 } from "@/lib/api";
+import { isCashWithdrawal } from "@/lib/cash-withdrawal";
+import { SplitTransactionDialog } from "@/components/dashboard/split-transaction-dialog";
 import { toast } from "sonner";
 import { translateCategoryName, translateProviderName } from "@/lib/i18n-data";
 import {
@@ -124,7 +132,35 @@ export function TransactionsTable({
   const locale = useLocale() as Locale;
   const queryClient = useQueryClient();
   const [updatingId, setUpdatingId] = useState<number | null>(null);
+  const [splitTxn, setSplitTxn] = useState<TransactionWithCategory | null>(null);
+  const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const totalPages = Math.ceil(total / PAGE_SIZE);
+
+  const toggleExpand = (id: number) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleRemoveSplit = async (txnId: number) => {
+    setUpdatingId(txnId);
+    try {
+      await removeTransactionSplit(txnId);
+      queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["summary"] });
+      queryClient.invalidateQueries({ queryKey: ["transactions-summary"] });
+      queryClient.invalidateQueries({ queryKey: ["categories"] });
+      queryClient.invalidateQueries({ queryKey: ["home"] });
+      toast.success(t("splitRemovedToast"));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed");
+    } finally {
+      setUpdatingId(null);
+    }
+  };
 
   const otherKinds: Record<Kind, Array<{ value: Kind; label: string }>> = {
     expense: [
@@ -339,6 +375,7 @@ export function TransactionsTable({
   };
 
   return (
+    <>
     <Card className="rounded-2xl border border-border bg-card shadow-none">
       <CardHeader>
         <div className="flex items-center justify-between gap-4">
@@ -511,8 +548,8 @@ export function TransactionsTable({
                     ? translateCategoryName(txn.categoryName, tCat)
                     : t("rowUncategorized");
                   return (
+                    <Fragment key={txn.id}>
                     <TableRow
-                      key={txn.id}
                       className={cn(
                         "transition-colors duration-200 hover:bg-muted/50",
                         txn.isExcluded && "opacity-50",
@@ -532,6 +569,20 @@ export function TransactionsTable({
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
+                          {txn.isSplitParent && (
+                            <button
+                              type="button"
+                              onClick={() => toggleExpand(txn.id)}
+                              className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+                              aria-label={t("splitBadge")}
+                            >
+                              {expanded.has(txn.id) ? (
+                                <ChevronDown className="h-4 w-4" />
+                              ) : (
+                                <ChevronRight className="h-4 w-4" />
+                              )}
+                            </button>
+                          )}
                           <div className="font-medium">{txn.description}</div>
                           {txn.needsReview && (
                             <span
@@ -574,6 +625,15 @@ export function TransactionsTable({
                           )}
                       </TableCell>
                       <TableCell>
+                        {txn.isSplitParent ? (
+                          <Badge
+                            variant="outline"
+                            className="gap-1 text-muted-foreground"
+                          >
+                            <Scissors className="h-3 w-3" />
+                            {t("splitBadge")}
+                          </Badge>
+                        ) : (
                         <div className="flex items-center gap-1.5">
                           <DropdownMenu>
                             <DropdownMenuTrigger
@@ -632,6 +692,7 @@ export function TransactionsTable({
                             </Button>
                           )}
                         </div>
+                        )}
                       </TableCell>
                       <TableCell className="hidden md:table-cell">
                         <TransactionSourceCell
@@ -656,41 +717,82 @@ export function TransactionsTable({
                             <MoreHorizontal className="h-4 w-4" />
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            {otherKinds[txn.kind].map((opt) => (
-                              <DropdownMenuItem
-                                key={opt.value}
-                                onClick={() => handleKindChange(txn.id, opt.value)}
-                              >
-                                {opt.label}
-                              </DropdownMenuItem>
-                            ))}
-                            {txn.isExcluded ? (
-                              <DropdownMenuItem
-                                onClick={() => handleExcludeToggle(txn, false)}
-                              >
-                                <Eye className="me-2 h-3.5 w-3.5" />
-                                {t("includeAction")}
-                              </DropdownMenuItem>
-                            ) : (
+                            {txn.isSplitParent ? (
                               <>
                                 <DropdownMenuItem
-                                  onClick={() => handleExcludeToggle(txn, false)}
+                                  onClick={() => setSplitTxn(txn)}
                                 >
-                                  <EyeOff className="me-2 h-3.5 w-3.5" />
-                                  {t("excludeAction")}
+                                  <Scissors className="me-2 h-3.5 w-3.5" />
+                                  {t("editSplitAction")}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
-                                  onClick={() => handleExcludeToggle(txn, true)}
+                                  onClick={() => handleRemoveSplit(txn.id)}
                                 >
-                                  <EyeOff className="me-2 h-3.5 w-3.5" />
-                                  {t("excludeMerchantAction")}
+                                  <Trash2 className="me-2 h-3.5 w-3.5" />
+                                  {t("removeSplitAction")}
                                 </DropdownMenuItem>
+                              </>
+                            ) : (
+                              <>
+                                {otherKinds[txn.kind].map((opt) => (
+                                  <DropdownMenuItem
+                                    key={opt.value}
+                                    onClick={() =>
+                                      handleKindChange(txn.id, opt.value)
+                                    }
+                                  >
+                                    {opt.label}
+                                  </DropdownMenuItem>
+                                ))}
+                                {txn.chargedAmount < 0 &&
+                                  isCashWithdrawal(
+                                    txn.description,
+                                    txn.provider,
+                                  ) && (
+                                    <DropdownMenuItem
+                                      onClick={() => setSplitTxn(txn)}
+                                    >
+                                      <Scissors className="me-2 h-3.5 w-3.5" />
+                                      {t("splitAction")}
+                                    </DropdownMenuItem>
+                                  )}
+                                {txn.isExcluded ? (
+                                  <DropdownMenuItem
+                                    onClick={() => handleExcludeToggle(txn, false)}
+                                  >
+                                    <Eye className="me-2 h-3.5 w-3.5" />
+                                    {t("includeAction")}
+                                  </DropdownMenuItem>
+                                ) : (
+                                  <>
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        handleExcludeToggle(txn, false)
+                                      }
+                                    >
+                                      <EyeOff className="me-2 h-3.5 w-3.5" />
+                                      {t("excludeAction")}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        handleExcludeToggle(txn, true)
+                                      }
+                                    >
+                                      <EyeOff className="me-2 h-3.5 w-3.5" />
+                                      {t("excludeMerchantAction")}
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
                               </>
                             )}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
                     </TableRow>
+                    {txn.isSplitParent && expanded.has(txn.id) && (
+                      <SplitChildRows parentId={txn.id} />
+                    )}
+                  </Fragment>
                   );
                 })}
               </TableBody>
@@ -729,5 +831,65 @@ export function TransactionsTable({
         )}
       </CardContent>
     </Card>
+    <SplitTransactionDialog
+      transaction={splitTxn}
+      open={splitTxn !== null}
+      onOpenChange={(o) => {
+        if (!o) setSplitTxn(null);
+      }}
+    />
+    </>
+  );
+}
+
+function SplitChildRows({ parentId }: { parentId: number }) {
+  const t = useTranslations("transactions");
+  const tCat = useTranslations("categoriesSeeded");
+  const locale = useLocale() as Locale;
+  const { data } = useQuery({
+    queryKey: ["transaction-split", parentId],
+    queryFn: () => getTransactionSplit(parentId),
+  });
+  const children = data?.children ?? [];
+  return (
+    <>
+      {children.map((child) => {
+        const categoryName = child.categoryName
+          ? translateCategoryName(child.categoryName, tCat)
+          : t("rowUncategorized");
+        return (
+          <TableRow key={child.id} className="bg-muted/20">
+            <TableCell />
+            <TableCell />
+            <TableCell>
+              <div className="ps-6 text-xs text-muted-foreground">
+                {t("splitChildLabel")}
+              </div>
+            </TableCell>
+            <TableCell>
+              <Badge
+                variant="outline"
+                style={
+                  child.categoryColor
+                    ? {
+                        borderColor: child.categoryColor + "40",
+                        backgroundColor: child.categoryColor + "15",
+                        color: child.categoryColor,
+                      }
+                    : undefined
+                }
+              >
+                {categoryName}
+              </Badge>
+            </TableCell>
+            <TableCell className="hidden md:table-cell" />
+            <TableCell className="text-end font-medium tabular-nums text-muted-foreground">
+              {formatCurrency(child.chargedAmount, "ILS", locale)}
+            </TableCell>
+            <TableCell />
+          </TableRow>
+        );
+      })}
+    </>
   );
 }

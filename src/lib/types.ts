@@ -39,6 +39,10 @@ export interface TransactionWithCategory extends Transaction {
   categoryName: string | null;
   categoryColor: string | null;
   isExcluded: boolean;
+  /** Set on child rows of a split; points at the container transaction. */
+  splitParentId: number | null;
+  /** True on the container row of a split (excluded from all totals). */
+  isSplitParent: boolean;
 }
 
 export type CategoryKind = "expense" | "income";

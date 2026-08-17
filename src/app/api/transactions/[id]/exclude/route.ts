@@ -4,7 +4,10 @@ import {
   deleteExcludedMerchantByKey,
   setTransactionExcluded,
 } from "@/server/db/queries/excluded-merchants";
-import { getTransactionContext } from "@/server/db/queries/transactions";
+import {
+  getTransactionContext,
+  getSplitParentRow,
+} from "@/server/db/queries/transactions";
 import { getWorkspaceIdFromRequest } from "@/server/lib/workspace-context";
 
 export async function POST(
@@ -33,6 +36,16 @@ export async function POST(
   const ctx = getTransactionContext(workspaceId, numericId);
   if (!ctx) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
+  }
+
+  // A split container is kept excluded on purpose (its child portions carry the
+  // spending). Letting the user re-include it would double-count the amount.
+  const splitRow = getSplitParentRow(workspaceId, numericId);
+  if (splitRow?.isSplitParent) {
+    return NextResponse.json(
+      { error: "Remove the split before changing this transaction." },
+      { status: 400 }
+    );
   }
 
   setTransactionExcluded(workspaceId, numericId, body.excluded);

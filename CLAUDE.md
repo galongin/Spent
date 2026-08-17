@@ -104,6 +104,16 @@ To reset state: delete `data/spent.db*` and `data/.encryption-key`.
 
 Historical backfill beyond the bank's ~12-month scrape limit: upload a CSV/XLS/XLSX export in the account's detail sheet (Settings > Banks & cards). Format mappers live in `src/server/import/` (registry in `parse.ts`; v1 supports Leumi account exports). Rows newer than the credential's oldest scraped transaction are skipped (date-only rows can't dedup-hash-match scraped timestamps). HTML files saved as .xls by bank export tools are rejected with a convert-in-Excel message. Client gate: `IMPORT_SUPPORTED_PROVIDERS` in `src/lib/types.ts`.
 
+## Transaction splitting (cash/ATM withdrawals)
+
+A cash/ATM withdrawal can be split into several categorized portions (e.g. ₪1,000 = ₪500 Groceries + ₪500 Home). Implemented with **child rows**, not an allocation table, so every existing aggregation works unchanged:
+
+- The original row becomes an excluded **container**: `is_split_parent = 1`, `is_excluded = 1`, `category_id = NULL`. Because all summary queries already filter `is_excluded = 0`, the container drops out of every total with no query edits.
+- One child row per portion (`split_parent_id = <parent>`, `category_source = 'user'`, `kind = 'expense'`, **always `status = 'completed'`** so portions count even when the raw withdrawal is still pending). Children carry a synthetic `dedup_hash` (`split-<parentId>-<i>`) and NULL identifier, so a re-scrape never collides with or duplicates them. `foreign_keys = ON` + `ON DELETE CASCADE` means deleting the parent removes its children.
+- `queryTransactions` hides children in the flat list (`split_parent_id IS NULL`) unless a category filter is active, in which case children show (they carry the category) and the container falls away on its own.
+- Eligibility lives in the **client-safe** `src/lib/cash-withdrawal.ts` (`isCashWithdrawal`, gated on `getProviderInfo(provider)?.kind === "bank"` + `CASH_WITHDRAWAL_PATTERNS`; savings withdrawals like `משיכה מחיסכון` are deliberately not matched). Used by both the table (offer the action) and the split API route (guard).
+- API: `POST/GET/DELETE /api/transactions/[id]/split`. POST validates cash eligibility, ≥2 parts, leaf expense categories, and that parts sum to the withdrawal amount (±0.01), then replaces any existing split. The exclude route refuses to toggle a split parent. Queries: `getSplitParentRow`, `getSplitChildren`, `createTransactionSplit`, `removeTransactionSplit` in `src/server/db/queries/transactions.ts`. UI: `src/components/dashboard/split-transaction-dialog.tsx` + the row's actions menu / expand chevron in `transactions-table.tsx`.
+
 ## Out of scope (for now)
 
 - Budgets and budget alerts

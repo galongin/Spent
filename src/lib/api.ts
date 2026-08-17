@@ -285,6 +285,36 @@ export function setTransactionExcluded(
   });
 }
 
+export interface SplitPartInput {
+  categoryId: number;
+  amount: number;
+}
+
+export interface TransactionSplit {
+  isSplitParent: boolean;
+  eligible: boolean;
+  total: number;
+  children: TransactionWithCategory[];
+}
+
+export function getTransactionSplit(id: number) {
+  return fetchJSON<TransactionSplit>(`/api/transactions/${id}/split`);
+}
+
+export function saveTransactionSplit(id: number, parts: SplitPartInput[]) {
+  return fetchJSON<{ success: boolean }>(`/api/transactions/${id}/split`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ parts }),
+  });
+}
+
+export function removeTransactionSplit(id: number) {
+  return fetchJSON<{ success: boolean }>(`/api/transactions/${id}/split`, {
+    method: "DELETE",
+  });
+}
+
 export interface ExcludedMerchantRule {
   id: number;
   provider: string;

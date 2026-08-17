@@ -268,6 +268,9 @@ export function queryTransactions(
     const term = `%${params.search}%`;
     values.push(term, term);
   }
+  const hasCategoryFilter =
+    (params.categoryIds && params.categoryIds.length > 0) ||
+    params.category !== undefined;
   if (params.categoryIds && params.categoryIds.length > 0) {
     const placeholders = params.categoryIds.map(() => "?").join(",");
     conditions.push(`t.category_id IN (${placeholders})`);
@@ -275,6 +278,13 @@ export function queryTransactions(
   } else if (params.category !== undefined) {
     conditions.push("t.category_id = ?");
     values.push(params.category);
+  }
+  // Hide split child rows in the flat list; the container row is shown instead
+  // and its children are expanded on demand. When a category filter is active
+  // we keep children (they carry the categorized portion) and the container
+  // falls away on its own (it is is_excluded with a NULL category_id).
+  if (!hasCategoryFilter) {
+    conditions.push("t.split_parent_id IS NULL");
   }
   const kind: TransactionKindFilter = params.kind ?? "all";
   if (kind === "income") {
@@ -627,6 +637,8 @@ interface TransactionRow {
   kind: string;
   needs_review: number;
   is_excluded: number;
+  split_parent_id: number | null;
+  is_split_parent: number;
   created_at: string;
   updated_at: string;
   category_name?: string | null;
@@ -662,6 +674,8 @@ function mapTransactionRow(row: unknown): TransactionWithCategory {
     kind: r.kind as "expense" | "income" | "transfer",
     needsReview: r.needs_review === 1,
     isExcluded: r.is_excluded === 1,
+    splitParentId: r.split_parent_id ?? null,
+    isSplitParent: r.is_split_parent === 1,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     categoryName: r.category_name ?? null,
@@ -718,6 +732,182 @@ export function getTransactionContext(
     )
     .get(workspaceId, id) as TransactionContext | undefined;
   return row ?? null;
+}
+
+export interface SplitPart {
+  /** Positive magnitude of this portion, in the charged (account) currency. */
+  amount: number;
+  categoryId: number;
+}
+
+interface SplitParentRow {
+  id: number;
+  accountNumber: string;
+  date: string;
+  processedDate: string;
+  originalCurrency: string;
+  chargedCurrency: string | null;
+  chargedAmount: number;
+  description: string;
+  status: string;
+  provider: string;
+  credentialId: number | null;
+  syncRunId: number;
+  kind: "expense" | "income" | "transfer";
+  isExcluded: boolean;
+  isSplitParent: boolean;
+  splitParentId: number | null;
+}
+
+/** Fetch the fields needed to validate and build a split for one transaction. */
+export function getSplitParentRow(
+  workspaceId: number,
+  id: number
+): SplitParentRow | null {
+  const row = getDb()
+    .prepare(
+      `SELECT id, account_number, date, processed_date, original_currency,
+              charged_currency, charged_amount, description, status, provider,
+              credential_id, sync_run_id, kind, is_excluded, is_split_parent,
+              split_parent_id
+       FROM transactions WHERE workspace_id = ? AND id = ?`
+    )
+    .get(workspaceId, id) as
+    | {
+        id: number;
+        account_number: string;
+        date: string;
+        processed_date: string;
+        original_currency: string;
+        charged_currency: string | null;
+        charged_amount: number;
+        description: string;
+        status: string;
+        provider: string;
+        credential_id: number | null;
+        sync_run_id: number;
+        kind: string;
+        is_excluded: number;
+        is_split_parent: number;
+        split_parent_id: number | null;
+      }
+    | undefined;
+  if (!row) return null;
+  return {
+    id: row.id,
+    accountNumber: row.account_number,
+    date: row.date,
+    processedDate: row.processed_date,
+    originalCurrency: row.original_currency,
+    chargedCurrency: row.charged_currency,
+    chargedAmount: row.charged_amount,
+    description: row.description,
+    status: row.status,
+    provider: row.provider,
+    credentialId: row.credential_id,
+    syncRunId: row.sync_run_id,
+    kind: row.kind as "expense" | "income" | "transfer",
+    isExcluded: row.is_excluded === 1,
+    isSplitParent: row.is_split_parent === 1,
+    splitParentId: row.split_parent_id ?? null,
+  };
+}
+
+/** Child rows of a split container, ordered as inserted. */
+export function getSplitChildren(
+  workspaceId: number,
+  parentId: number
+): TransactionWithCategory[] {
+  const rows = getDb()
+    .prepare(
+      `${TRANSACTION_LIST_SELECT}
+       WHERE t.workspace_id = ? AND t.split_parent_id = ?
+       ORDER BY t.id ASC`
+    )
+    .all(workspaceId, parentId);
+  return rows.map(mapTransactionRow);
+}
+
+/**
+ * Replace a transaction's split with the given portions. The parent becomes an
+ * excluded container; one expense child per portion carries a real category.
+ * Callers must validate the parts (eligibility, category kind, sum) first.
+ */
+export function createTransactionSplit(
+  workspaceId: number,
+  parent: SplitParentRow,
+  parts: SplitPart[]
+): void {
+  const db = getDb();
+  const deleteChildren = db.prepare(
+    `DELETE FROM transactions WHERE workspace_id = ? AND split_parent_id = ?`
+  );
+  const markParent = db.prepare(
+    `UPDATE transactions
+     SET is_split_parent = 1, is_excluded = 1, category_id = NULL,
+         category_source = NULL, needs_review = 0, updated_at = datetime('now')
+     WHERE workspace_id = ? AND id = ?`
+  );
+  // Children are always 'completed': a split records that the withdrawn cash
+  // was actually spent across categories, so the portions must count in totals
+  // even when the raw withdrawal row is still 'pending'. The parent is excluded
+  // regardless, so there is no double count.
+  const insertChild = db.prepare(`
+    INSERT INTO transactions (
+      workspace_id, account_number, date, processed_date, original_amount,
+      original_currency, charged_amount, charged_currency, description, memo,
+      type, status, identifier, provider, credential_id, sync_run_id,
+      dedup_hash, dedup_sequence, kind, category_id, category_source,
+      split_parent_id
+    ) VALUES (
+      @workspaceId, @accountNumber, @date, @processedDate, @amount,
+      @originalCurrency, @amount, @chargedCurrency, @description, NULL,
+      'normal', 'completed', NULL, @provider, @credentialId, @syncRunId,
+      @dedupHash, 0, 'expense', @categoryId, 'user',
+      @parentId
+    )
+  `);
+
+  db.transaction(() => {
+    deleteChildren.run(workspaceId, parent.id);
+    markParent.run(workspaceId, parent.id);
+    parts.forEach((part, index) => {
+      insertChild.run({
+        workspaceId,
+        accountNumber: parent.accountNumber,
+        date: parent.date,
+        processedDate: parent.processedDate,
+        amount: -Math.abs(part.amount),
+        originalCurrency: parent.originalCurrency,
+        chargedCurrency: parent.chargedCurrency ?? parent.originalCurrency,
+        description: parent.description,
+        provider: parent.provider,
+        credentialId: parent.credentialId,
+        syncRunId: parent.syncRunId,
+        dedupHash: `split-${parent.id}-${index}`,
+        categoryId: part.categoryId,
+        parentId: parent.id,
+      });
+    });
+  })();
+}
+
+/** Undo a split: remove children and restore the container to a normal row. */
+export function removeTransactionSplit(
+  workspaceId: number,
+  parentId: number
+): void {
+  const db = getDb();
+  db.transaction(() => {
+    db.prepare(
+      `DELETE FROM transactions WHERE workspace_id = ? AND split_parent_id = ?`
+    ).run(workspaceId, parentId);
+    db.prepare(
+      `UPDATE transactions
+       SET is_split_parent = 0, is_excluded = 0, updated_at = datetime('now')
+       WHERE workspace_id = ? AND id = ?`
+    ).run(workspaceId, parentId);
+  })();
 }
 
 export function batchSetNeedsReview(
