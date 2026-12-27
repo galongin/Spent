@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getBankCredentialMeta } from "@/server/db/queries/bank-credentials";
 import {
   getDominantAccountNumber,
+  getNewestTransactionDate,
   getOldestTransactionDate,
   insertTransactions,
 } from "@/server/db/queries/transactions";
@@ -61,11 +62,15 @@ export async function POST(
     throw err;
   }
 
-  // Rows overlapping the scraped window are skipped: date-only import rows can
+  // Rows overlapping the stored window are skipped: date-only import rows can
   // never dedup-hash-match scraped rows (which carry full timestamps), so
-  // inserting them would duplicate. Older-than-oldest rows are safe.
+  // inserting them would duplicate. Days outside that window are safe.
   const cutoff = getOldestTransactionDate(workspaceId, credentialId);
-  const importable = cutoff ? rows.filter((r) => r.date < cutoff) : rows;
+  const newestDay = getNewestTransactionDate(workspaceId, credentialId)?.slice(0, 10);
+  const importable =
+    cutoff && newestDay
+      ? rows.filter((r) => r.date < cutoff || r.date.slice(0, 10) > newestDay)
+      : rows;
   const dates = rows.map((r) => r.date).sort();
   const summary = {
     totalRows: rows.length,

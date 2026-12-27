@@ -50,6 +50,18 @@ export function getOldestTransactionDate(
   return row.oldest;
 }
 
+export function getNewestTransactionDate(
+  workspaceId: number,
+  credentialId: number
+): string | null {
+  const row = getDb()
+    .prepare(
+      "SELECT MAX(date) AS newest FROM transactions WHERE workspace_id = ? AND credential_id = ?"
+    )
+    .get(workspaceId, credentialId) as { newest: string | null };
+  return row.newest;
+}
+
 /** Most frequent account_number for a credential (for file imports). */
 export function getDominantAccountNumber(
   workspaceId: number,
