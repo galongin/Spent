@@ -97,7 +97,7 @@ function AIForm({ settings }: { settings: AppSettings }) {
       saveAIConfig({
         provider,
         apiKey: provider === "claude" && apiKey ? apiKey : undefined,
-        claudeModel: provider === "claude" ? claudeModel : undefined,
+        claudeModel: provider.startsWith("claude") ? claudeModel : undefined,
         ollamaUrl: provider === "ollama" ? ollamaUrl : undefined,
         ollamaModel: provider === "ollama" ? ollamaModel : undefined,
       }),
@@ -114,9 +114,14 @@ function AIForm({ settings }: { settings: AppSettings }) {
         title={t("providerCardTitle")}
         description={t("providerCardDescription")}
       >
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid gap-2 sm:grid-cols-2">
           {(
             [
+              {
+                id: "claude-code" as const,
+                title: t("providerClaudeCodeTitle"),
+                desc: t("providerClaudeCodeDesc"),
+              },
               {
                 id: "claude" as const,
                 title: t("providerClaudeTitle"),
@@ -152,25 +157,29 @@ function AIForm({ settings }: { settings: AppSettings }) {
         </div>
       </SettingCard>
 
-      {provider === "claude" && (
+      {provider.startsWith("claude") && (
         <SettingCard
-          title={t("claudeKeyCardTitle")}
-          description={t("claudeKeyCardDescription")}
+          title={provider === "claude" ? t("claudeKeyCardTitle") : t("claudeCodeCardTitle")}
+          description={
+            provider === "claude" ? t("claudeKeyCardDescription") : t("claudeCodeCardDescription")
+          }
         >
           <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="claude-key">{t("apiKeyLabel")}</Label>
-              <Input
-                id="claude-key"
-                type="password"
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                placeholder="sk-ant-..."
-              />
-              <p className="text-xs text-muted-foreground">
-                {t("leaveBlankHint")}
-              </p>
-            </div>
+            {provider === "claude" && (
+              <div className="space-y-2">
+                <Label htmlFor="claude-key">{t("apiKeyLabel")}</Label>
+                <Input
+                  id="claude-key"
+                  type="password"
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  placeholder="sk-ant-..."
+                />
+                <p className="text-xs text-muted-foreground">
+                  {t("leaveBlankHint")}
+                </p>
+              </div>
+            )}
             <div className="space-y-2">
               <Label>{t("modelLabel")}</Label>
               <Select

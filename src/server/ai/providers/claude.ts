@@ -75,7 +75,7 @@ export class ClaudeProvider implements AIProvider {
   }
 }
 
-function parseResponse(
+export function parseResponse(
   text: string,
   validCategories: string[],
   allowProposals: boolean

@@ -4,7 +4,7 @@ import { encrypt } from "@/server/lib/encryption";
 
 export async function POST(request: Request) {
   const body = (await request.json()) as {
-    provider: "claude" | "ollama" | "none";
+    provider: "claude" | "claude-code" | "ollama" | "none";
     apiKey?: string;
     claudeModel?: string;
     ollamaUrl?: string;
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     setSetting("ai_api_key_auth_tag", authTag.toString("hex"));
   }
 
-  if (body.provider === "claude" && body.claudeModel) {
+  if ((body.provider === "claude" || body.provider === "claude-code") && body.claudeModel) {
     setSetting("ai_claude_model", validClaudeModel(body.claudeModel));
   }
 

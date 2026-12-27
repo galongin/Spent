@@ -167,7 +167,7 @@ export function testBankConnection(
 }
 
 export function saveAIConfig(config: {
-  provider: "claude" | "ollama" | "none";
+  provider: "claude" | "claude-code" | "ollama" | "none";
   apiKey?: string;
   claudeModel?: string;
   ollamaUrl?: string;

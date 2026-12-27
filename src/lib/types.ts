@@ -284,7 +284,7 @@ export interface SetupStatus {
 
 export interface AppSettings {
   monthsToSync: number;
-  aiProvider: "claude" | "ollama" | "none";
+  aiProvider: "claude" | "claude-code" | "ollama" | "none";
   claudeModel: string;
   ollamaUrl: string;
   ollamaModel: string;

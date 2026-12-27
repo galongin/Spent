@@ -17,7 +17,7 @@ import {
   type PullEvent,
 } from "@/lib/api";
 
-type AIChoice = "claude" | "ollama" | "none";
+type AIChoice = "claude" | "claude-code" | "ollama" | "none";
 
 interface AIStepProps {
   onComplete: () => void;
@@ -34,6 +34,7 @@ interface PullState {
 
 const TINTS = {
   claude: { bg: "#fad6c0", mid: "#e89968", ink: "#7a4222" },
+  "claude-code": { bg: "#fad6c0", mid: "#e89968", ink: "#7a4222" },
   ollama: { bg: "#dbedd1", mid: "#a8d18d", ink: "#3e5a2e" },
   none: { bg: "#e6dfd1", mid: "#a89978", ink: "#5b5240" },
 } as const;
@@ -47,6 +48,12 @@ interface ProviderMeta {
 }
 
 const PROVIDERS: ProviderMeta[] = [
+  {
+    id: "claude-code",
+    title: "Claude Code",
+    tagline: "Uses your Claude plan login, no API key",
+    icon: "❯",
+  },
   {
     id: "claude",
     title: "Claude",
@@ -69,7 +76,7 @@ const PROVIDERS: ProviderMeta[] = [
 ];
 
 export function AIStep({ onComplete, onBack }: AIStepProps) {
-  const [choice, setChoice] = useState<AIChoice>("claude");
+  const [choice, setChoice] = useState<AIChoice>("claude-code");
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [ollamaUrl, setOllamaUrl] = useState("http://localhost:11434");
@@ -106,6 +113,7 @@ export function AIStep({ onComplete, onBack }: AIStepProps) {
 
   const canContinue =
     choice === "none" ||
+    choice === "claude-code" ||
     (choice === "claude" && /^sk-ant-/.test(apiKey) && apiKey.length > 25) ||
     (choice === "ollama" && modelInstalled);
 

@@ -33,6 +33,8 @@ export function CompleteStep({ onFinish }: CompleteStepProps) {
   const aiLabel =
     settings?.aiProvider === "claude"
       ? "Claude (Anthropic)"
+      : settings?.aiProvider === "claude-code"
+        ? "Claude Code"
       : settings?.aiProvider === "ollama"
         ? `Ollama · ${settings?.ollamaModel ?? "local"}`
         : "Manual categorization";

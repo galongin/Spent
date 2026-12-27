@@ -2,6 +2,7 @@ import "server-only";
 
 import type { AIProvider } from "./types";
 import { ClaudeProvider } from "./providers/claude";
+import { ClaudeCodeProvider } from "./providers/claude-code";
 import { OllamaProvider } from "./providers/ollama";
 import { getSetting } from "../db/queries/settings";
 import { decrypt } from "../lib/encryption";
@@ -25,6 +26,10 @@ export function createAIProvider(): AIProvider | null {
 
     const model = getSetting("ai_claude_model") ?? DEFAULT_CLAUDE_MODEL;
     return new ClaudeProvider(apiKey, model);
+  }
+
+  if (provider === "claude-code") {
+    return new ClaudeCodeProvider(getSetting("ai_claude_model") ?? DEFAULT_CLAUDE_MODEL);
   }
 
   if (provider === "ollama") {
